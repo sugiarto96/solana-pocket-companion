@@ -1,6 +1,6 @@
 # Superteam Earn submission draft — Long Tail, Consumer Apps track
 
-> Draft only. Replace the bracketed links after the repo is public and the demo is deployed.
+> Repo, demo, and video are live (2026-12-11). Ready for final Superteam submit.
 > Track listing: https://superteam.fun/earn/listing/long-tail-consumer-apps-with-coingecko-data
 > Submissions close ~2026-12-16 06:59 WIB. Free CoinGecko API Analyst claim form closes 2026-12-13 06:59 WIB.
 
@@ -50,9 +50,9 @@ HTML/CSS/vanilla JavaScript (single file, no build step, no CDN dependencies) ·
 
 ## Links
 
-- Live demo: [PASTE DEPLOYED URL]
-- Public GitHub repo: [PASTE REPO URL]
-- Demo video (≤3 min): [PASTE VIDEO URL]
+- Live demo: https://sugiarto96.github.io/solana-pocket-companion/
+- Public GitHub repo: https://github.com/sugiarto96/solana-pocket-companion
+- Demo video (≤3 min): https://youtu.be/n6Smsb-mon0
 
 ## Demo instructions for judges
 
