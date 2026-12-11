@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solana Pocket Companion — read-only wallet & market pulse</title>
+<meta name="description" content="A read-only consumer companion for Solana: check any wallet, follow Solana-ecosystem markets powered by CoinGecko, watch network health, and track dip targets. No wallet connect, no signing.">
+<style>
+  :root{
+    --bg:#0b0e1a; --bg2:#11162a; --card:#161c33; --card2:#1b2242;
+    --text:#eef1ff; --muted:#9aa3c7; --accent:#9945ff; --accent2:#14f195;
+    --good:#14f195; --bad:#ff6b81; --warn:#ffc24b; --border:#262f52;
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:radial-gradient(1000px 500px at 80% -10%,rgba(153,69,255,.35),transparent 60%),
+               radial-gradient(800px 400px at 0% 0%,rgba(20,241,149,.18),transparent 55%),var(--bg);
+    color:var(--text);line-height:1.5}
+  a{color:var(--accent2)}
+  .wrap{max-width:1120px;margin:0 auto;padding:24px 18px 48px}
+  header{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between;margin-bottom:8px}
+  h1{font-size:2rem;margin:0 0 4px;letter-spacing:-.02em}
+  h1 .grad{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tagline{color:var(--muted);max-width:620px;margin:0}
+  .badge{display:inline-block;padding:5px 12px;border-radius:999px;font-size:.8rem;font-weight:600;border:1px solid var(--border);background:var(--card)}
+  .badge.demo{color:var(--warn);border-color:rgba(255,194,75,.5)}
+  .badge.live{color:var(--good);border-color:rgba(20,241,149,.5)}
+  .badge.safe{color:var(--accent2)}
+  section{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--border);
+    border-radius:var(--radius);padding:20px;margin-top:20px}
+  h2{margin:0 0 4px;font-size:1.2rem}
+  .sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  input,select{background:var(--bg2);border:1px solid var(--border);color:var(--text);
+    border-radius:10px;padding:11px 13px;font-size:.95rem;min-width:0}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+  input[type=text],input[type=password]{flex:1 1 320px}
+  button{background:linear-gradient(90deg,var(--accent),#6d28d9);color:#fff;border:0;border-radius:10px;
+    padding:11px 18px;font-size:.95rem;font-weight:600;cursor:pointer}
+  button:hover{filter:brightness(1.12)}
+  button.secondary{background:var(--bg2);border:1px solid var(--border);color:var(--text)}
+  button:disabled{opacity:.55;cursor:wait}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+  .token{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:14px}
+  .token .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .sym{font-weight:700;font-size:1.05rem}
+  .name{color:var(--muted);font-size:.82rem}
+  .price{font-size:1.3rem;font-weight:700;margin:2px 0}
+  .chg{font-weight:600;font-size:.9rem}
+  .up{color:var(--good)} .down{color:var(--bad)}
+  .meta{color:var(--muted);font-size:.8rem;margin-top:6px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:baseline}
+  table{width:100%;border-collapse:collapse;font-size:.93rem}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--border)}
+  th{color:var(--muted);font-weight:600;font-size:.82rem;text-transform:uppercase;letter-spacing:.04em}
+  td.num,th.num{text-align:right}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85em;word-break:break-all}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+  .stat{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:14px}
+  .stat .label{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em}
+  .stat .value{font-size:1.45rem;font-weight:700;margin-top:2px}
+  .bar{height:8px;background:var(--bg);border-radius:999px;overflow:hidden;margin-top:10px}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .msg{margin-top:12px;font-size:.92rem}
+  .msg.error{color:var(--bad)} .msg.ok{color:var(--good)} .msg.note{color:var(--muted)}
+  .total{font-size:1.6rem;font-weight:800}
+  footer{margin-top:28px;color:var(--muted);font-size:.88rem;text-align:center}
+  .small{font-size:.85rem;color:var(--muted)}
+  .alert-item{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;
+    background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-top:10px}
+  @media(max-width:560px){h1{font-size:1.55rem} section{padding:16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Solana <span class="grad">Pocket Companion</span></h1>
+      <p class="tagline">Your Solana wallet, market and network — at a glance. Paste any address to see what it holds, follow ecosystem prices, and set dip targets. Built for everyday users, not traders' terminals.</p>
+    </div>
+    <div class="row">
+      <span class="badge safe">Read-only · no wallet connect · no signing</span>
+      <span class="badge" id="dataBadge">Loading live CoinGecko data…</span>
+    </div>
+  </header>
+
+  <section aria-labelledby="walletH">
+    <h2 id="walletH">1 · Wallet checker</h2>
+    <p class="sub">Paste any Solana address. Balances come live from Solana mainnet RPC; USD values use CoinGecko prices. Nothing is connected and nothing can be moved — this only reads public on-chain data.</p>
+    <form class="row" id="walletForm">
+      <input type="text" id="walletInput" placeholder="Solana wallet address, e.g. 9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" autocomplete="off" spellcheck="false" aria-label="Solana wallet address">
+      <button type="submit" id="walletBtn">Check wallet</button>
+      <button type="button" class="secondary" id="exampleBtn">Try an example</button>
+    </form>
+    <div id="walletResult" class="msg note">No wallet checked yet.</div>
+  </section>
+
+  <section aria-labelledby="marketH">
+    <h2 id="marketH">2 · Solana ecosystem market pulse</h2>
+    <p class="sub">Price, 24h change, market cap, volume and 7-day sparkline for core Solana-ecosystem tokens, powered by the CoinGecko API.</p>
+    <div class="row" style="margin-bottom:14px">
+      <button type="button" id="refreshBtn">Refresh markets &amp; network</button>
+      <span class="small" id="updatedAt"></span>
+    </div>
+    <div class="grid" id="marketGrid"><p class="small">Loading…</p></div>
+  </section>
+
+  <section aria-labelledby="networkH">
+    <h2 id="networkH">3 · Solana network health</h2>
+    <p class="sub">Live from public Solana mainnet RPC — epoch, slot, block height and recent transactions per second.</p>
+    <div class="stats" id="networkStats"><p class="small">Loading…</p></div>
+    <div id="networkMsg" class="msg note"></div>
+  </section>
+
+  <section aria-labelledby="dipH">
+    <h2 id="dipH">4 · Dip target helper</h2>
+    <p class="sub">Set the price you'd like to buy at. Targets are stored only in your browser (localStorage) and compared against the current CoinGecko price shown above. No account, no notifications backend — just a clear "how far away is my price?"</p>
+    <form class="row" id="alertForm">
+      <select id="alertToken" aria-label="Token"></select>
+      <input type="number" id="alertPrice" placeholder="Target price (USD)" min="0" step="any" required aria-label="Target price in USD" style="flex:0 1 200px">
+      <button type="submit">Save target</button>
+    </form>
+    <div id="alertList"></div>
+  </section>
+
+  <section aria-labelledby="settingsH">
+    <h2 id="settingsH">Settings · your CoinGecko API key (optional)</h2>
+    <p class="sub">No key needed: market data is live by default through CoinGecko's keyless public API (rate-limited, so responses are cached for a minute). Add your own free CoinGecko Demo key — or an Analyst/Lite/Pro key — for higher limits and fresher data. The key is stored only in this browser's localStorage and sent only to CoinGecko. It is never embedded in this site or sent anywhere else.</p>
+    <form class="row" id="keyForm">
+      <input type="password" id="keyInput" placeholder="Paste your CoinGecko API key (CG-…)" autocomplete="off" aria-label="CoinGecko API key">
+      <select id="planSelect" aria-label="CoinGecko plan">
+        <option value="demo">Demo (free)</option>
+        <option value="pro">Analyst / Lite / Pro</option>
+      </select>
+      <button type="submit">Save key</button>
+      <button type="button" class="secondary" id="keyClear">Remove key</button>
+    </form>
+    <div id="keyMsg" class="msg note"></div>
+    <p class="small">Without a key, requests go to CoinGecko's keyless public API on <span class="mono">api.coingecko.com</span> (about 5 calls/min, shared by IP — hence the 60-second cache). Demo keys are sent as the <span class="mono">x-cg-demo-api-key</span> header to the same host; Analyst/Lite/Pro keys as <span class="mono">x-cg-pro-api-key</span> to <span class="mono">pro-api.coingecko.com</span>, per CoinGecko API docs. Get a free Demo key from the CoinGecko developer dashboard.</p>
+  </section>
+
+  <footer>
+    <p>Market data provided by <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a>. On-chain data via public Solana RPC. Not financial advice. This app is read-only and never asks you to connect a wallet or sign anything.</p>
+    <p>Built for the CoinGecko “Long Tail” hackathon on Superteam Earn — Consumer Apps track.</p>
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* Solana Pocket Companion — vanilla JS, no build step, no CDN dependencies.
+   CoinGecko API is the core market-data source; Solana JSON-RPC provides
+   wallet balances and network health. No key is embedded in this file. */
+
+var TOKENS = [
+  {cgId:"solana",                    symbol:"SOL",  name:"Solana",       mint:null,                                            color:"#9945ff"},
+  {cgId:"usd-coin",                  symbol:"USDC", name:"USD Coin",     mint:"EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", color:"#2775ca"},
+  {cgId:"tether",                    symbol:"USDT", name:"Tether",       mint:"Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", color:"#26a17b"},
+  {cgId:"bonk",                      symbol:"BONK", name:"Bonk",         mint:"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", color:"#f5a623"},
+  {cgId:"jupiter-exchange-solana",   symbol:"JUP",  name:"Jupiter",      mint:"JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",  color:"#c7f284"},
+  {cgId:"pyth-network",              symbol:"PYTH", name:"Pyth Network", mint:"HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3", color:"#e6daff"},
+  {cgId:"dogwifcoin",                symbol:"WIF",  name:"dogwifhat",    mint:"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm", color:"#ff9ecb"},
+  {cgId:"raydium",                   symbol:"RAY",  name:"Raydium",      mint:"4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R", color:"#5ac8fa"},
+  {cgId:"orca",                      symbol:"ORCA", name:"Orca",         mint:"orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE",  color:"#ffd60a"}
+];
+var MINT_MAP = {};
+TOKENS.forEach(function(t){ if(t.mint) MINT_MAP[t.mint]=t; });
+
+/* Clearly-labelled sample data, shown only when the live CoinGecko request
+   (keyed, or keyless public API when no key is saved) fails, e.g. HTTP 429.
+   Values are illustrative, never presented as live. */
+function demoSpark(base, drift){
+  var out=[], v=base*(1-drift);
+  for(var i=0;i<28;i++){ v*= 1 + drift/28 + Math.sin(i*1.7)*0.004; out.push(v); }
+  return out;
+}
+var DEMO = {
+  "solana":                  {current_price:58.12,  price_change_percentage_24h:2.4,  market_cap:3.1e10,  total_volume:2.4e9,  sparkline_in_7d:{price:demoSpark(58.12,0.05)}},
+  "usd-coin":                {current_price:1.00,   price_change_percentage_24h:0.01, market_cap:6.9e10,  total_volume:1.2e10, sparkline_in_7d:{price:demoSpark(1.00,0.001)}},
+  "tether":                  {current_price:1.00,   price_change_percentage_24h:-0.02,market_cap:1.8e11,  total_volume:5.0e10, sparkline_in_7d:{price:demoSpark(1.00,-0.001)}},
+  "bonk":                    {current_price:0.00000187, price_change_percentage_24h:-3.1, market_cap:1.4e9, total_volume:9.0e7, sparkline_in_7d:{price:demoSpark(0.00000187,-0.08)}},
+  "jupiter-exchange-solana": {current_price:0.192,  price_change_percentage_24h:1.8,  market_cap:6.0e8,  total_volume:4.5e7,  sparkline_in_7d:{price:demoSpark(0.192,0.04)}},
+  "pyth-network":            {current_price:0.0410, price_change_percentage_24h:-1.2, market_cap:2.3e8,  total_volume:1.8e7,  sparkline_in_7d:{price:demoSpark(0.0410,-0.03)}},
+  "dogwifcoin":              {current_price:0.1159, price_change_percentage_24h:4.6,  market_cap:1.15e8, total_volume:3.2e7,  sparkline_in_7d:{price:demoSpark(0.1159,0.09)}},
+  "raydium":                 {current_price:1.16,   price_change_percentage_24h:0.9,  market_cap:3.1e8,  total_volume:2.1e7,  sparkline_in_7d:{price:demoSpark(1.16,0.02)}},
+  "orca":                    {current_price:1.003,  price_change_percentage_24h:-0.7, market_cap:7.7e7,  total_volume:6.8e5,  sparkline_in_7d:{price:demoSpark(1.003,-0.015)}}
+};
+
+var RPC_ENDPOINTS = [
+  "https://api.mainnet-beta.solana.com",
+  "https://solana-rpc.publicnode.com"
+];
+var SPL_TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+var TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+
+/* mode: "keyed" | "keyless" (both live) | "sample" (fallback only) */
+var state = { markets:{}, live:false, mode:"sample", liveError:"", updatedAt:null };
+var CG_CACHE_MS = 60000; /* respect keyless ~5 calls/min: reuse for 60s */
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function fmtUSD(n){
+  if(n==null || !isFinite(n)) return "—";
+  if(Math.abs(n)>0 && Math.abs(n)<0.01) return "$"+n.toPrecision(3);
+  return "$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function fmtCompact(n){
+  if(n==null || !isFinite(n)) return "—";
+  return "$"+Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2}).format(n);
+}
+function fmtAmount(n){
+  if(n==null || !isFinite(n)) return "—";
+  return n.toLocaleString("en-US",{maximumFractionDigits:6});
+}
+function shortAddr(a){ return a.length>14 ? a.slice(0,6)+"…"+a.slice(-6) : a; }
+
+/* ---------- CoinGecko ----------
+   One /coins/markets call feeds BOTH the market pulse and wallet valuation
+   prices (checkWallet reads state.markets — no separate /simple/price call),
+   keeping us well inside keyless limits. */
+function cgConfig(){
+  var key = localStorage.getItem("spc_cg_key") || "";
+  var plan = localStorage.getItem("spc_cg_plan") || "demo";
+  if(key && plan==="pro")
+    return {base:"https://pro-api.coingecko.com/api/v3", headers:{"x-cg-pro-api-key":key}, keyed:true, source:"keyed-pro"};
+  if(key)
+    return {base:"https://api.coingecko.com/api/v3", headers:{"x-cg-demo-api-key":key}, keyed:true, source:"keyed-demo"};
+  /* No key: CoinGecko's documented keyless public tier on the same host
+     (~5 calls/min, IP-shared, attribution required — see footer). */
+  return {base:"https://api.coingecko.com/api/v3", headers:{}, keyed:false, source:"keyless"};
+}
+
+function readCgCache(){
+  try{
+    var c = JSON.parse(localStorage.getItem("spc_cg_cache") || "null");
+    if(c && c.ts && c.markets && c.source) return c;
+  }catch(e){ /* corrupted/blocked storage: ignore */ }
+  return null;
+}
+function writeCgCache(source, markets, ts){
+  try{
+    localStorage.setItem("spc_cg_cache", JSON.stringify({ts:ts, source:source, markets:markets}));
+  }catch(e){ /* quota/blocked: caching is best-effort */ }
+}
+
+function applyMarkets(map, mode, ts){
+  state.markets=map;
+  state.mode=mode;
+  state.live = (mode!=="sample");
+  state.updatedAt = ts || null;
+  renderMarkets(); renderAlerts(); updateBadge();
+}
+
+function fetchMarkets(){
+  var cfg = cgConfig();
+  var cached = readCgCache();
+  if(cached && cached.source===cfg.source && (Date.now()-cached.ts) < CG_CACHE_MS){
+    state.liveError="";
+    applyMarkets(cached.markets, cfg.keyed ? "keyed" : "keyless", cached.ts);
+    return Promise.resolve();
+  }
+  var ids = TOKENS.map(function(t){return t.cgId;}).join(",");
+  var url = cfg.base + "/coins/markets?vs_currency=usd&ids=" + encodeURIComponent(ids) +
+            "&order=market_cap_desc&per_page=50&page=1&sparkline=true&price_change_percentage=24h";
+  return fetch(url,{headers:cfg.headers}).then(function(res){
+    if(!res.ok) throw new Error("CoinGecko returned HTTP "+res.status);
+    return res.json();
+  }).then(function(rows){
+    if(!Array.isArray(rows) || !rows.length) throw new Error("CoinGecko returned no market rows");
+    var map={};
+    rows.forEach(function(r){ map[r.id]=r; });
+    var now=Date.now();
+    writeCgCache(cfg.source, map, now);
+    state.liveError="";
+    applyMarkets(map, cfg.keyed ? "keyed" : "keyless", now);
+  }).catch(function(err){
+    /* Live (keyed or keyless) unavailable — e.g. keyless 429. Only now do
+       we show sample data, clearly badged as such. */
+    state.liveError=err.message||String(err);
+    applyMarkets(DEMO, "sample", null);
+  });
+}
+
+function renderUpdated(){
+  var el=$("updatedAt");
+  if(!el) return;
+  if(state.live && state.updatedAt){
+    var secs=Math.max(0,Math.round((Date.now()-state.updatedAt)/1000));
+    el.textContent = "Market data updated " + (secs<2 ? "just now" : secs+"s ago") +
+      (state.mode==="keyless" ? " · live via CoinGecko public API (cached 60s)" : " · live CoinGecko prices");
+  }else if(!state.live){
+    el.textContent = "Sample prices (live API unavailable) · wallet & network below are live on-chain";
+  }
+}
+
+function updateBadge(){
+  var b=$("dataBadge");
+  if(state.mode==="keyed"){
+    b.className="badge live";
+    b.textContent="Live CoinGecko data";
+  }else if(state.mode==="keyless"){
+    b.className="badge live";
+    b.textContent="Live CoinGecko data · public API (add a free key for higher limits)";
+  }else{
+    b.className="badge demo";
+    b.textContent="Demo data — live API unavailable, add CoinGecko API key";
+  }
+  renderUpdated();
+}
+
+function sparklineSVG(prices, up){
+  if(!prices || prices.length<2) return "";
+  var step=Math.max(1,Math.floor(prices.length/40)), pts=[];
+  for(var i=0;i<prices.length;i+=step) pts.push(prices[i]);
+  if(pts[pts.length-1]!==prices[prices.length-1]) pts.push(prices[prices.length-1]);
+  var min=Math.min.apply(null,pts), max=Math.max.apply(null,pts), range=(max-min)||1;
+  var w=200,h=44;
+  var d=pts.map(function(p,i){
+    var x=(i/(pts.length-1))*w, y=h-3-((p-min)/range)*(h-6);
+    return (i===0?"M":"L")+x.toFixed(1)+","+y.toFixed(1);
+  }).join(" ");
+  return '<svg viewBox="0 0 '+w+' '+h+'" width="100%" height="'+h+'" preserveAspectRatio="none" aria-hidden="true">'+
+    '<path d="'+d+'" fill="none" stroke="'+(up?"#14f195":"#ff6b81")+'" stroke-width="2"/></svg>';
+}
+
+function renderMarkets(){
+  var html = TOKENS.map(function(t){
+    var m = state.markets[t.cgId] || {};
+    var chg = m.price_change_percentage_24h;
+    var up = chg==null ? true : chg>=0;
+    var spark = m.sparkline_in_7d && m.sparkline_in_7d.price;
+    return '<div class="token">'+
+      '<div class="head"><span><span class="dot" style="background:'+t.color+'"></span><span class="sym">'+esc(t.symbol)+'</span> <span class="name">'+esc(t.name)+'</span></span>'+
+      '<span class="chg '+(up?"up":"down")+'">'+(chg==null?"—":(up?"▲ ":"▼ ")+Math.abs(chg).toFixed(2)+"%")+'</span></div>'+
+      '<div class="price">'+fmtUSD(m.current_price)+'</div>'+
+      sparklineSVG(spark, up)+
+      '<div class="meta">Market cap '+fmtCompact(m.market_cap)+' · 24h volume '+fmtCompact(m.total_volume)+'</div>'+
+      (state.live?"":'<div class="meta">Sample data</div>')+
+    '</div>';
+  }).join("");
+  $("marketGrid").innerHTML = html;
+}
+
+/* ---------- Solana RPC ---------- */
+function rpcCall(method, params){
+  var attempt = function(i){
+    if(i>=RPC_ENDPOINTS.length) return Promise.reject(new Error("All public Solana RPC endpoints failed"));
+    var ctrl = ("AbortController" in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function(){ctrl.abort();},15000) : null;
+    return fetch(RPC_ENDPOINTS[i],{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({jsonrpc:"2.0",id:1,method:method,params:params||[]}),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function(res){
+      if(timer) clearTimeout(timer);
+      if(!res.ok) throw new Error("RPC HTTP "+res.status);
+      return res.json();
+    }).then(function(json){
+      if(json.error) throw new Error(json.error.message||"RPC error");
+      return json.result;
+    }).catch(function(err){
+      if(timer) clearTimeout(timer);
+      if(i+1<RPC_ENDPOINTS.length) return attempt(i+1);
+      throw err;
+    });
+  };
+  return attempt(0);
+}
+
+function fetchNetwork(){
+  return Promise.all([
+    rpcCall("getEpochInfo",[]),
+    rpcCall("getRecentPerformanceSamples",[10]).catch(function(){return null;})
+  ]).then(function(out){
+    var e=out[0], samples=out[1];
+    var tps=null;
+    if(samples && samples.length){
+      var sum=0,n=0;
+      samples.forEach(function(s){
+        if(s.samplePeriodSecs>0){ sum+=s.numTransactions/s.samplePeriodSecs; n++; }
+      });
+      if(n) tps=sum/n;
+    }
+    var pct = e.slotsInEpoch ? (e.slotIndex/e.slotsInEpoch)*100 : 0;
+    $("networkStats").innerHTML =
+      stat("Epoch", e.epoch.toLocaleString()) +
+      stat("Slot", e.absoluteSlot.toLocaleString()) +
+      stat("Block height", e.blockHeight.toLocaleString()) +
+      stat("Recent TPS", tps==null?"—":Math.round(tps).toLocaleString()) +
+      '<div class="stat"><div class="label">Epoch progress</div><div class="value">'+pct.toFixed(1)+'%</div>'+
+      '<div class="bar"><i style="width:'+pct.toFixed(1)+'%"></i></div>'+
+      '<div class="meta">'+e.slotIndex.toLocaleString()+" / "+e.slotsInEpoch.toLocaleString()+" slots</div></div>";
+    $("networkMsg").textContent="Live on-chain data from Solana mainnet RPC.";
+    $("networkMsg").className="msg ok";
+  }).catch(function(err){
+    $("networkStats").innerHTML='<p class="small">Network data unavailable right now.</p>';
+    $("networkMsg").textContent="Could not reach public Solana RPC ("+(err.message||err)+"). Try Refresh in a moment.";
+    $("networkMsg").className="msg error";
+  });
+  function stat(label,value){
+    return '<div class="stat"><div class="label">'+esc(label)+'</div><div class="value">'+esc(value)+'</div></div>';
+  }
+}
+
+function isValidSolanaAddress(a){
+  return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a);
+}
+
+function checkWallet(address){
+  var box=$("walletResult"), btn=$("walletBtn");
+  if(!isValidSolanaAddress(address)){
+    box.className="msg error";
+    box.textContent="That doesn't look like a Solana address (32–44 base58 characters). Check for spaces or a truncated paste.";
+    return Promise.resolve();
+  }
+  btn.disabled=true; btn.textContent="Reading chain…";
+  box.className="msg note"; box.textContent="Reading live balances from Solana mainnet…";
+
+  var tokenAccounts = function(programId){
+    return rpcCall("getTokenAccountsByOwner",[address,{programId:programId},{encoding:"jsonParsed"}])
+      .then(function(r){ return (r && r.value) || []; })
+      .catch(function(){ return null; });
+  };
+
+  return Promise.all([
+    rpcCall("getBalance",[address]),
+    tokenAccounts(SPL_TOKEN_PROGRAM),
+    tokenAccounts(TOKEN_2022_PROGRAM)
+  ]).then(function(out){
+    var lamports = out[0].value;
+    var sol = lamports/1e9;
+    var accounts = (out[1]||[]).concat(out[2]||[]);
+    var partial = (out[1]===null && out[2]===null);
+    var rows=[];
+
+    function priceOf(cgId){
+      var m=state.markets[cgId];
+      return m ? m.current_price : null;
+    }
+    var solPrice=priceOf("solana");
+    rows.push({symbol:"SOL",name:"Solana (native)",amount:sol,price:solPrice,
+               value:solPrice==null?null:sol*solPrice,mint:null});
+
+    accounts.forEach(function(acc){
+      try{
+        var info=acc.account.data.parsed.info;
+        var amount=info.tokenAmount.uiAmount;
+        if(!amount) return; /* skip empty token accounts */
+        var known=MINT_MAP[info.mint];
+        var price=known?priceOf(known.cgId):null;
+        rows.push({
+          symbol: known?known.symbol:"Unknown token",
+          name: known?known.name:shortAddr(info.mint),
+          amount:amount, price:price,
+          value:price==null?null:amount*price,
+          mint:info.mint
+        });
+      }catch(e){ /* skip unparseable account */ }
+    });
+
+    rows.sort(function(a,b){ return (b.value||0)-(a.value||0); });
+    var total=0, valued=0;
+    rows.forEach(function(r){ if(r.value!=null){ total+=r.value; valued++; } });
+
+    var html='<p class="small">Wallet <span class="mono">'+esc(address)+'</span> · '+
+      '<a href="https://explorer.solana.com/address/'+encodeURIComponent(address)+'" target="_blank" rel="noopener">view on Solana Explorer</a></p>'+
+      '<p><span class="total">'+fmtUSD(total)+'</span> <span class="small">estimated total'+
+      (state.live?(state.mode==="keyless"?" (live CoinGecko prices · public API)":" (live CoinGecko prices)"):" (sample prices — live API unavailable)")+
+      (valued<rows.length?" · "+(rows.length-valued)+" holding(s) without a known price not included":"")+
+      (partial?" · token-account lookup was rate-limited, showing SOL only":"")+'</span></p>'+
+      '<table><thead><tr><th>Asset</th><th class="num">Amount</th><th class="num">Price</th><th class="num">Value</th></tr></thead><tbody>'+
+      rows.map(function(r){
+        return "<tr><td><strong>"+esc(r.symbol)+"</strong> <span class='name'>"+esc(r.name)+"</span>"+
+          (r.mint?'<div class="mono small">'+esc(shortAddr(r.mint))+"</div>":"")+
+          '</td><td class="num">'+fmtAmount(r.amount)+'</td><td class="num">'+fmtUSD(r.price)+
+          '</td><td class="num">'+fmtUSD(r.value)+"</td></tr>";
+      }).join("")+"</tbody></table>"+
+      '<p class="small">Read-only: this page cannot move funds, connect to your wallet, or ask for a signature.</p>';
+    box.className="msg"; box.innerHTML=html;
+  }).catch(function(err){
+    box.className="msg error";
+    box.textContent="Could not read that wallet from public Solana RPC ("+(err.message||err)+"). The address may be invalid, or the public endpoint is rate-limiting — wait a moment and retry.";
+  }).then(function(){
+    btn.disabled=false; btn.textContent="Check wallet";
+  });
+}
+
+/* ---------- Dip targets (localStorage only) ---------- */
+function loadAlerts(){
+  try{ return JSON.parse(localStorage.getItem("spc_alerts")||"[]"); }catch(e){ return []; }
+}
+function saveAlerts(a){ localStorage.setItem("spc_alerts",JSON.stringify(a)); }
+
+function renderAlerts(){
+  var alerts=loadAlerts(), box=$("alertList");
+  if(!alerts.length){
+    box.innerHTML='<p class="small" style="margin-top:12px">No dip targets yet. Add one above — for example SOL at a price you would be happy to buy.</p>';
+    return;
+  }
+  box.innerHTML=alerts.map(function(a,i){
+    var t=TOKENS.filter(function(x){return x.cgId===a.cgId;})[0]||{symbol:a.cgId};
+    var m=state.markets[a.cgId];
+    var cur=m?m.current_price:null;
+    var status;
+    if(cur==null) status="price unavailable";
+    else if(cur<=a.target) status='<span class="up"><strong>At or below your target</strong></span>';
+    else status=((cur/a.target-1)*100).toFixed(1)+"% above your target — needs a "+((1-a.target/cur)*100).toFixed(1)+"% dip";
+    return '<div class="alert-item"><div><strong>'+esc(t.symbol)+'</strong> target '+fmtUSD(a.target)+
+      ' · now '+fmtUSD(cur)+(state.live?"":" (sample)")+'<div class="small">'+status+"</div></div>"+
+      '<button type="button" class="secondary" data-del="'+i+'">Remove</button></div>';
+  }).join("");
+  Array.prototype.forEach.call(box.querySelectorAll("[data-del]"),function(btn){
+    btn.addEventListener("click",function(){
+      var a=loadAlerts(); a.splice(Number(btn.getAttribute("data-del")),1);
+      saveAlerts(a); renderAlerts();
+    });
+  });
+}
+
+/* ---------- Wiring ---------- */
+function refreshAll(){
+  var btn=$("refreshBtn"); btn.disabled=true; btn.textContent="Refreshing…";
+  return Promise.all([fetchMarkets(),fetchNetwork()]).then(function(){
+    btn.disabled=false; btn.textContent="Refresh markets & network";
+  });
+}
+
+document.addEventListener("DOMContentLoaded",function(){
+  var sel=$("alertToken");
+  sel.innerHTML=TOKENS.map(function(t){
+    return '<option value="'+esc(t.cgId)+'">'+esc(t.symbol)+" — "+esc(t.name)+"</option>";
+  }).join("");
+
+  var savedPlan=localStorage.getItem("spc_cg_plan");
+  if(savedPlan) $("planSelect").value=savedPlan;
+  if(localStorage.getItem("spc_cg_key")){
+    $("keyMsg").textContent="A CoinGecko key is saved in this browser ("+(savedPlan==="pro"?"Analyst/Lite/Pro":"Demo")+" plan). Paste a new one to replace it.";
+    $("keyMsg").className="msg ok";
+  }
+
+  $("walletForm").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    checkWallet($("walletInput").value.trim());
+  });
+  $("exampleBtn").addEventListener("click",function(){
+    $("walletInput").value="9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+    checkWallet($("walletInput").value);
+  });
+  $("refreshBtn").addEventListener("click",refreshAll);
+  $("alertForm").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var target=parseFloat($("alertPrice").value);
+    if(!(target>0)) return;
+    var a=loadAlerts();
+    a.push({cgId:$("alertToken").value,target:target});
+    saveAlerts(a); renderAlerts();
+    $("alertPrice").value="";
+  });
+  $("keyForm").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var key=$("keyInput").value.trim();
+    if(!key){
+      $("keyMsg").textContent="Paste a key first — or leave it empty: live data already works via CoinGecko's public API.";
+      $("keyMsg").className="msg error"; return;
+    }
+    localStorage.setItem("spc_cg_key",key);
+    localStorage.setItem("spc_cg_plan",$("planSelect").value);
+    $("keyInput").value="";
+    $("keyMsg").textContent="Key saved in this browser only. Fetching live CoinGecko data with your key…";
+    $("keyMsg").className="msg note";
+    fetchMarkets().then(function(){
+      $("keyMsg").textContent = state.live
+        ? "Live CoinGecko data is on, using your key (higher limits than the public API)."
+        : "Saved, but the keyed request failed ("+state.liveError+"). Check the key matches the selected plan — Demo keys and Analyst/Pro keys use different hosts — or remove the key to use the keyless public API.";
+      $("keyMsg").className = state.live ? "msg ok" : "msg error";
+    });
+  });
+  $("keyClear").addEventListener("click",function(){
+    localStorage.removeItem("spc_cg_key");
+    $("keyMsg").textContent="Key removed. Back to live data via CoinGecko's keyless public API.";
+    $("keyMsg").className="msg note";
+    fetchMarkets();
+  });
+
+  setInterval(renderUpdated, 1000); /* keep "updated Xs ago" honest */
+  refreshAll();
+});
+</script>
+</body>
+</html>
